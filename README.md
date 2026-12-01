@@ -16,22 +16,53 @@ MacBook'un çentiğini iPhone'daki Dynamic Island gibi etkileşimli hale getiren
 
 ## Gereksinimler
 
-- Çentikli bir MacBook (çentiksiz ekranlarda da ekranın üst ortasında çalışır)
+- Apple Silicon (M1, M2, M3, M4…) işlemcili bir Mac. Çentikli MacBook'ların hepsi zaten böyle.
 - macOS 14 Sonoma veya üstü
-- Xcode ya da Command Line Tools (`xcode-select --install`)
+- Çentiksiz bir Mac'te de çalışır, ekranın üst ortasında görünür.
 
-## Kurulum
+## Kurulum (kolay yol)
+
+1. **[Buradan NotchIsland.zip dosyasını indir](https://github.com/furkancelebi06/notch-island/releases/latest/download/NotchIsland.zip)**
+2. İndirilenler klasöründe zip'e çift tıkla. İçinden **Notch Island** uygulaması çıkar.
+3. **Notch Island**'ı **Uygulamalar (Applications)** klasörüne sürükle.
+4. Uygulamaya çift tıklayıp aç.
+
+### "Açılamıyor" / "Apple doğrulayamadı" uyarısı çıkarsa
+
+Uygulama Apple'a ücretli geliştirici hesabıyla imzalatılmadığı için macOS ilk açılışta uyarı verir. Bu normal, iki yoldan biriyle açabilirsin:
+
+**Yol 1: Ayarlardan izin ver**
+1. Uyarıda **Bitti**'ye bas (Çöp Sepeti'ne taşıma!).
+2. **Sistem Ayarları → Gizlilik ve Güvenlik** bölümüne git.
+3. En aşağıda *"Notch Island" engellendi* yazısının yanındaki **Yine de Aç** düğmesine bas ve şifreni gir.
+4. Uygulamayı tekrar aç, çıkan pencerede yine **Aç** de.
+
+**Yol 2: Terminal ile (tek satır)**
+
+Terminal'i aç, aşağıdaki satırı yapıştır ve Enter'a bas:
+
+```bash
+xattr -dr com.apple.quarantine "/Applications/Notch Island.app" && open "/Applications/Notch Island.app"
+```
+
+### Açıldı mı?
+
+- Uygulamanın Dock'ta simgesi olmaz, bu normal.
+- Fareyi **çentiğin üzerine** götür, aşağı doğru açılacak.
+- Menü çubuğunda bir **kapsül simgesi** belirir. Buradan **Girişte otomatik başlat** seçeneğini açabilir ya da uygulamadan çıkabilirsin.
+
+## Kaynak koddan derleme (geliştiriciler için)
+
+Command Line Tools gerekir (`xcode-select --install`).
 
 ```bash
 git clone https://github.com/furkancelebi06/notch-island.git
 cd notch-island
-./build.sh
-open "build/Notch Island.app"
+./build.sh            # build/Notch Island.app oluşturur
+./build.sh --zip      # ayrıca paylaşılabilir build/NotchIsland.zip oluşturur
 ```
 
-`build.sh` içinde SDK yolu sabit yazılı (`MacOSX26.5.sdk`). Senin bilgisayarında farklıysa `xcrun --show-sdk-path` çıktısıyla değiştirebilirsin.
-
-Menü çubuğundaki kapsül simgesinden **Girişte otomatik başlat** seçeneğini açabilir ya da uygulamadan çıkabilirsin.
+`build.sh`, derleyiciyle uyumlu olan SDK'yı kendisi bulur. Belirli bir SDK kullanmak istersen: `SDK=/yol/MacOSX.sdk ./build.sh`.
 
 ## İzinler
 
