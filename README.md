@@ -83,7 +83,7 @@ cd notch-island
 
 ⌘Q koruması çalışmıyorsa **Sistem Ayarları → Gizlilik ve Güvenlik → Erişilebilirlik** bölümünde Notch Island'ı aç. İzin yoksa menü çubuğundaki kapsül simgesinde de "⌘Q koruması için izin ver" satırı görünür.
 
-1.1.1 sürümünden itibaren uygulama sabit bir sertifikayla imzalanıyor, bu yüzden kamera ve Erişilebilirlik izinleri güncellemelerde korunuyor. 1.1.1'e geçerken bu izinleri **bir kez** yeniden vermen gerekir. Erişilebilirlik listesinde eski sürümlerden kalan "Notch Island" satırları varsa **–** düğmesiyle silebilirsin.
+1.1.1 sürümünden itibaren uygulama sabit bir sertifikayla imzalanıyor, bu yüzden kamera ve Erişilebilirlik izinleri güncellemelerde korunuyor. 1.1.1'e geçerken bu izinleri **bir kez** yeniden vermen gerekir. Listede Notch Island **açık görünüyor ama koruma yine de çalışmıyorsa** bu, eski sürümden kalan kayıttır: menü çubuğundaki kapsül simgesinden **"⌘Q koruması için izin ver…"** seçeneğine bas. Uygulama eski kaydı kendisi silip yeni izin ister. Elle yapmak istersen Terminal'de `tccutil reset Accessibility com.local.notchisland` çalıştırıp izni yeniden ver.
 
 ## Bilinen sınırlamalar
 

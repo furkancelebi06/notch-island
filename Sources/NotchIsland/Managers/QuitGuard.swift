@@ -36,7 +36,17 @@ final class QuitGuard: ObservableObject {
         start()
     }
 
+    /// İzin yoksa önce bu uygulamanın eski izin kaydını siler, sonra temiz bir izin penceresi açar.
+    /// Eski sürümler başka bir imzayla kaydedildiği için listede "açık" görünen satır yeni sürüme
+    /// uymuyordu; macOS da aynı uygulama kimliği için yeni satır eklemiyordu.
     func requestPermission() {
+        if !AXIsProcessTrusted(), let id = Bundle.main.bundleIdentifier {
+            let p = Process()
+            p.executableURL = URL(fileURLWithPath: "/usr/bin/tccutil")
+            p.arguments = ["reset", "Accessibility", id]
+            try? p.run()
+            p.waitUntilExit()
+        }
         let opts = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
         trusted = AXIsProcessTrustedWithOptions(opts)
         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
@@ -88,6 +98,7 @@ final class QuitGuard: ObservableObject {
         source = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, t, 0)
         CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
         CGEvent.tapEnable(tap: t, enable: true)
+        NSLog("QuitGuard: ⌘Q koruması etkin")
         return true
     }
 

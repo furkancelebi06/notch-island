@@ -138,6 +138,9 @@ struct SettingsView: View {
                         VStack(alignment: .leading, spacing: 6) {
                             Text("Bunun için Erişilebilirlik izni gerekiyor.")
                                 .foregroundStyle(.orange)
+                            Text("Listede Notch Island açık görünse bile bu düğmeye bas: eski sürümden kalan kayıt silinip yenisi istenir.")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
                             Button("İzin ver…") { quit.requestPermission() }
                         }
                     }
