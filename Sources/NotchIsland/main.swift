@@ -1,9 +1,11 @@
 import AppKit
+import ApplicationServices
 import ServiceManagement
 
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var controller: NotchController?
     private var statusItem: NSStatusItem?
+    private var permissionItem: NSMenuItem?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         controller = NotchController()
@@ -25,6 +27,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         login.state = SMAppService.mainApp.status == .enabled ? .on : .off
         menu.addItem(login)
 
+        // ⌘Q koruması açık ama izin yoksa bunu menüde göster.
+        let perm = NSMenuItem(title: "⚠️ ⌘Q koruması için izin ver…", action: #selector(grantAccessibility), keyEquivalent: "")
+        perm.target = self
+        menu.addItem(perm)
+        permissionItem = perm
+        menu.delegate = self
+
         let settings = NSMenuItem(title: "Ayarlar…", action: #selector(openSettings), keyEquivalent: ",")
         settings.target = self
         menu.addItem(settings)
@@ -33,6 +42,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(NSMenuItem(title: "Çık", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
         item.menu = menu
         statusItem = item
+    }
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        permissionItem?.isHidden = !(AppSettings.shared.quitGuard && !AXIsProcessTrusted())
+    }
+
+    @objc private func grantAccessibility() {
+        QuitGuard.shared.requestPermission()
     }
 
     @objc private func openSettings() {

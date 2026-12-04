@@ -66,6 +66,8 @@ cd notch-island
 ./build.sh --zip      # ayrıca paylaşılabilir build/NotchIsland.zip oluşturur
 ```
 
+İzinlerin (kamera, Erişilebilirlik) her derlemede yeniden istenmemesi için bir kez `Tools/setup_signing.sh` çalıştır: bu Mac'te kendinden imzalı bir sertifika oluşturur ve `build.sh` uygulamayı onunla imzalar. Sertifika yoksa geçici (ad-hoc) imza kullanılır.
+
 `build.sh`, derleyiciyle uyumlu olan SDK'yı kendisi bulur. Belirli bir SDK kullanmak istersen: `SDK=/yol/MacOSX.sdk ./build.sh`.
 
 ## İzinler
@@ -79,7 +81,9 @@ cd notch-island
 | Kamera | Ayna özelliği |
 | Erişilebilirlik | ⌘Q koruması (klavyeyi dinlemek için) |
 
-⌘Q koruması çalışmıyorsa **Sistem Ayarları → Gizlilik ve Güvenlik → Erişilebilirlik** bölümünde Notch Island'ı aç. Uygulamayı güncelledikten sonra bu izni kapatıp yeniden açman gerekebilir.
+⌘Q koruması çalışmıyorsa **Sistem Ayarları → Gizlilik ve Güvenlik → Erişilebilirlik** bölümünde Notch Island'ı aç. İzin yoksa menü çubuğundaki kapsül simgesinde de "⌘Q koruması için izin ver" satırı görünür.
+
+1.1.1 sürümünden itibaren uygulama sabit bir sertifikayla imzalanıyor, bu yüzden kamera ve Erişilebilirlik izinleri güncellemelerde korunuyor. 1.1.1'e geçerken bu izinleri **bir kez** yeniden vermen gerekir. Erişilebilirlik listesinde eski sürümlerden kalan "Notch Island" satırları varsa **–** düğmesiyle silebilirsin.
 
 ## Bilinen sınırlamalar
 

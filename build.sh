@@ -34,11 +34,23 @@ if [ $built -eq 0 ]; then cat "$LOG"; echo "Derleme başarısız."; exit 1; fi
 # "Şu an çalan" yardımcısı (YouTube Music, tarayıcılar vb. için). perl içinde çalıştığı için arm64e de gerekir.
 clang -dynamiclib -fobjc-arc -arch arm64 -arch arm64e -isysroot "$s" -mmacosx-version-min=14.0 \
   -framework Foundation Helper/NowPlaying.m -o "$APP/Contents/Resources/NowPlaying.dylib"
-codesign --force --sign - "$APP/Contents/Resources/NowPlaying.dylib"
 
 cp Resources/Info.plist "$APP/Contents/Info.plist"
 cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
-codesign --force --deep --sign - "$APP"
+
+# İmza: "Notch Island Self-Signed" sertifikası varsa onunla imzala (Tools/setup_signing.sh oluşturur).
+# Sabit bir sertifikayla imzalanınca macOS izinleri (kamera, Erişilebilirlik) güncellemelerde korunur;
+# geçici (ad-hoc) imzada her derleme yeni bir uygulama sayılır ve izinler yeniden istenir.
+KC="$HOME/Library/Keychains/notchisland-signing.keychain-db"
+IDENTITY=""
+if [ -f "$KC" ]; then
+  security unlock-keychain -p "" "$KC" 2>/dev/null || true
+  IDENTITY=$(security find-identity -p codesigning "$KC" 2>/dev/null | awk '/Notch Island Self-Signed/ {print $2; exit}')
+fi
+SIGN="${IDENTITY:--}"
+[ "$SIGN" = "-" ] && echo "Uyarı: kalıcı imza sertifikası yok, geçici imza kullanılıyor (izinler her derlemede yeniden istenir). Tools/setup_signing.sh ile oluşturabilirsin."
+codesign --force --sign "$SIGN" "$APP/Contents/Resources/NowPlaying.dylib"
+codesign --force --deep --sign "$SIGN" "$APP"
 echo "Hazır: $(pwd)/$APP"
 
 if [ "${1:-}" = "--zip" ]; then

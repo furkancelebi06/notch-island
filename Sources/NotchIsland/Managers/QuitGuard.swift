@@ -21,15 +21,15 @@ final class QuitGuard: ObservableObject {
     private var finished = false      // süre doldu; tuş bırakılana kadar yeni basışları yut
 
     private static let qKey: Int64 = 12
-    private static let marker: Int64 = 0x4E_49_51   // kendi gönderdiğimiz ⌘Q'yu tanımak için
 
     private init() {}
 
     func setEnabled(_ on: Bool) {
         guard on else { stop(); return }
-        // İlk açılışta bir kez sistem izin penceresini göster.
-        if !AXIsProcessTrusted(), !UserDefaults.standard.bool(forKey: "axPrompted") {
-            UserDefaults.standard.set(true, forKey: "axPrompted")
+        // İzin yoksa uygulamanın her sürümünde bir kez sistem izin penceresini göster.
+        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "0"
+        if !AXIsProcessTrusted(), UserDefaults.standard.string(forKey: "axPromptedBuild") != build {
+            UserDefaults.standard.set(build, forKey: "axPromptedBuild")
             let opts = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
             _ = AXIsProcessTrustedWithOptions(opts)
         }
@@ -97,16 +97,13 @@ final class QuitGuard: ObservableObject {
             if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
             return Unmanaged.passUnretained(event)
         }
-        if event.getIntegerValueField(.eventSourceUserData) == Self.marker {
-            return Unmanaged.passUnretained(event)
-        }
 
         if type == .flagsChanged {
             if !event.flags.contains(.maskCommand) { cancelHold(); finished = false }
             return Unmanaged.passUnretained(event)
         }
 
-        guard event.getIntegerValueField(.keyboardEventKeycode) == Self.qKey else {
+        guard Self.isQ(event) else {
             return Unmanaged.passUnretained(event)
         }
         let flags = event.flags
@@ -127,6 +124,14 @@ final class QuitGuard: ObservableObject {
             return nil
         }
         return Unmanaged.passUnretained(event)
+    }
+
+    /// Klavye düzeninden bağımsız: fiziksel tuş yerine yazılan harfe bakar (Türkçe F klavyede de çalışır).
+    private static func isQ(_ event: CGEvent) -> Bool {
+        if let chars = NSEvent(cgEvent: event)?.charactersIgnoringModifiers?.lowercased(), !chars.isEmpty {
+            return chars == "q"
+        }
+        return event.getIntegerValueField(.keyboardEventKeycode) == qKey
     }
 
     private func beginHold() {
@@ -158,14 +163,12 @@ final class QuitGuard: ObservableObject {
         if progress != nil { progress = nil }
     }
 
-    /// Uygulamanın kendi ⌘Q davranışını (kaydedilmemiş belge uyarıları vb.) korumak için gerçek ⌘Q gönderir.
+    /// Uygulamaya standart "çık" komutunu gönderir: ⌘Q ile aynıdır, kaydedilmemiş belge uyarıları da çıkar.
     private func sendQuit(to app: NSRunningApplication) {
-        let src = CGEventSource(stateID: .privateState)
-        for down in [true, false] {
-            guard let e = CGEvent(keyboardEventSource: src, virtualKey: CGKeyCode(Self.qKey), keyDown: down) else { continue }
-            e.flags = .maskCommand
-            e.setIntegerValueField(.eventSourceUserData, value: Self.marker)
-            e.postToPid(app.processIdentifier)
+        if app.processIdentifier == ProcessInfo.processInfo.processIdentifier {
+            NSApp.terminate(nil)
+        } else {
+            app.terminate()
         }
     }
 }
