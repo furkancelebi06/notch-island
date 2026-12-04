@@ -25,10 +25,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         login.state = SMAppService.mainApp.status == .enabled ? .on : .off
         menu.addItem(login)
 
+        let radial = NSMenuItem(title: "Dört parmakla kısayol menüsü", action: #selector(toggleRadial(_:)), keyEquivalent: "")
+        radial.target = self
+        radial.state = FourFingerTapDetector.shared.isEnabled ? .on : .off
+        menu.addItem(radial)
+
         menu.addItem(.separator())
         menu.addItem(NSMenuItem(title: "Çık", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
         item.menu = menu
         statusItem = item
+    }
+
+    @objc private func toggleRadial(_ sender: NSMenuItem) {
+        let detector = FourFingerTapDetector.shared
+        detector.isEnabled.toggle()
+        UserDefaults.standard.set(detector.isEnabled, forKey: "fourFingerMenu")
+        sender.state = detector.isEnabled ? .on : .off
     }
 
     @objc private func toggleLogin(_ sender: NSMenuItem) {

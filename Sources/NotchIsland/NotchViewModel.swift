@@ -1,14 +1,15 @@
+import AppKit
 import SwiftUI
 import Combine
 
 enum NotchTab: String, CaseIterable, Identifiable {
-    case home, shelf, timer, camera
+    case home, system, timer, camera
     var id: String { rawValue }
 
     var icon: String {
         switch self {
         case .home: return "house.fill"
-        case .shelf: return "tray.full.fill"
+        case .system: return "cpu"
         case .timer: return "timer"
         case .camera: return "camera.fill"
         }
@@ -17,7 +18,7 @@ enum NotchTab: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .home: return "Ana sayfa"
-        case .shelf: return "Dosya rafı"
+        case .system: return "Sistem"
         case .timer: return "Zamanlayıcı"
         case .camera: return "Ayna"
         }
@@ -26,7 +27,7 @@ enum NotchTab: String, CaseIterable, Identifiable {
 
 /// Çentik kapalıyken yanlarda gösterilen küçük etkinlik.
 enum PeekActivity: Equatable {
-    case none, charging, volume, brightness, timerDone, timerRunning, music
+    case none, charging, volume, brightness, timerDone, timerRunning, music, colorPicked
 }
 
 final class NotchViewModel: ObservableObject {
@@ -34,7 +35,8 @@ final class NotchViewModel: ObservableObject {
     @Published var tab: NotchTab = .home
     @Published var transient: PeekActivity = .none
     @Published var notchSize = CGSize(width: 185, height: 32)
-    @Published var isDropTargeted = false
+    @Published var pickedColor: NSColor = .white
+    @Published var pickedHex = ""
 
     let expandedSize = CGSize(width: 620, height: 224)
     let peekSide: CGFloat = 72
@@ -44,7 +46,7 @@ final class NotchViewModel: ObservableObject {
     let battery = BatteryManager()
     let levels = SystemLevelsManager()
     let timer = TimerManager()
-    let shelf = ShelfManager()
+    let stats = SystemStatsManager()
     let calendar = CalendarManager()
     let camera = CameraManager()
 
@@ -60,10 +62,11 @@ final class NotchViewModel: ObservableObject {
             self?.flash(.timerDone, duration: 5)
         }
 
-        // Kamera yalnızca ayna sekmesi açıkken çalışsın.
+        // Kamera ve sistem ölçümü yalnızca kendi sekmeleri açıkken çalışsın.
         Publishers.CombineLatest($isExpanded, $tab)
             .sink { [weak self] expanded, tab in
                 if expanded && tab == .camera { self?.camera.start() } else { self?.camera.stop() }
+                if expanded && tab == .system { self?.stats.start() } else { self?.stats.stop() }
             }
             .store(in: &bag)
 
@@ -92,6 +95,35 @@ final class NotchViewModel: ObservableObject {
     }
 
     var currentSize: CGSize { isExpanded ? expandedSize : closedSize }
+
+    // MARK: Dairesel menü eylemleri
+
+    func perform(_ action: RadialAction) {
+        switch action {
+        case .next: music.next()
+        case .previous: music.previous()
+        case .screenshot:
+            let url = URL(fileURLWithPath: "/System/Applications/Utilities/Screenshot.app")
+            NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
+        case .folder:
+            if let url = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first {
+                NSWorkspace.shared.open(url)
+            }
+        case .colorPicker:
+            NSColorSampler().show { [weak self] color in
+                guard let self, let c = color?.usingColorSpace(.sRGB) else { return }
+                let hex = String(format: "#%02X%02X%02X",
+                                 Int((c.redComponent * 255).rounded()),
+                                 Int((c.greenComponent * 255).rounded()),
+                                 Int((c.blueComponent * 255).rounded()))
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(hex, forType: .string)
+                self.pickedColor = c
+                self.pickedHex = hex
+                self.flash(.colorPicked, duration: 3)
+            }
+        }
+    }
 
     func flash(_ activity: PeekActivity, duration: Double) {
         transientWork?.cancel()

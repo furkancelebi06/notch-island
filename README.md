@@ -10,7 +10,8 @@ MacBook'un çentiğini iPhone'daki Dynamic Island gibi etkileşimli hale getiren
 - **🔋 Şarj:** kablo takılınca çentiğin yanında pil yüzdesi ve şimşek simgesi.
 - **🔊 Ses / ☀️ Parlaklık:** tuşlarla değiştirince çentiğin yanında seviye çubuğu. Açık hâldeyken kaydırıcıyla ayarlanabilir.
 - **⏱ Zamanlayıcı:** hazır süreler, duraklatma ve +1 dk ekleme. Çalışırken çentiğin yanında geri sayım görünür.
-- **📁 Dosya rafı:** dosyayı çentiğe sürükle, sonra raftan istediğin yere sürükle.
+- **🖥 Sistem:** anlık CPU ve GPU kullanımı, son 60 saniyenin grafiği, çekirdek başına yük ve bellek kullanımı.
+- **🖐 Kısayol menüsü:** trackpad'e dört parmakla dokununca imlecin yanında dairesel menü açılır: önceki/sonraki şarkı, ekran görüntüsü, renk seçici (HEX kodu panoya kopyalanır) ve İndirilenler klasörü. İmleci dilime götürüp tıkla, kapatmak için Esc ya da dışarı tıkla. Menü çubuğundan kapatılabilir.
 - **📅 Takvim:** yaklaşan etkinlikler.
 - **📷 Ayna:** kamerayla hızlıca kendine bakma.
 
@@ -79,5 +80,6 @@ Spotify bilgisi görünmüyorsa **Sistem Ayarları → Gizlilik ve Güvenlik →
 ## Bilinen sınırlamalar
 
 - Ses ve parlaklık tuşlarına basınca macOS'un kendi göstergesi de çıkmaya devam eder.
+- Dört parmak algılama, macOS'un gizli `MultitouchSupport` çerçevesini kullanır. İleride bir macOS güncellemesiyle çalışmayı bırakabilir.
 - Başka uygulamaların bildirimleri gösterilemez, çünkü macOS buna izin vermiyor.
 - Parlaklık, macOS'un gizli `DisplayServices` çerçevesiyle okunur. İleride bir macOS güncellemesiyle çalışmayı bırakabilir.

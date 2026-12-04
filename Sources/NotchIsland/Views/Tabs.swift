@@ -199,92 +199,166 @@ struct LevelSliders: View {
     }
 }
 
-// MARK: - Dosya rafı
+// MARK: - Sistem: CPU / GPU / bellek
 
-struct ShelfTab: View {
-    @ObservedObject var shelf: ShelfManager
+struct SystemTab: View {
+    @ObservedObject var stats: SystemStatsManager
 
     var body: some View {
-        if shelf.items.isEmpty {
-            VStack(spacing: 8) {
-                Image(systemName: "tray.and.arrow.down.fill")
-                    .font(.system(size: 28))
-                Text("Dosyaları buraya sürükle")
-                    .font(.system(size: 13, weight: .medium))
-                Text("Sonra raftan istediğin yere sürükleyip bırakabilirsin")
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
+        HStack(spacing: 18) {
+            HStack(spacing: 16) {
+                UsageRing(title: "CPU", value: stats.cpu, color: .cyan)
+                UsageRing(title: "GPU", value: stats.gpu, color: .purple)
             }
-            .foregroundStyle(.secondary)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(
-                RoundedRectangle(cornerRadius: 18)
-                    .strokeBorder(Color.white.opacity(0.2), style: StrokeStyle(lineWidth: 1.5, dash: [6, 5]))
-            )
-        } else {
-            VStack(alignment: .leading, spacing: 6) {
-                HStack {
-                    Text("\(shelf.items.count) dosya")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity)
+
+            Rectangle().fill(Color.white.opacity(0.08)).frame(width: 1)
+
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 10) {
+                    legend("CPU", .cyan)
+                    legend("GPU", .purple)
                     Spacer()
-                    Button("Temizle") { withAnimation { shelf.clear() } }
-                        .buttonStyle(.plain)
-                        .font(.system(size: 11))
+                    Text("son \(stats.historyLength) sn")
+                        .font(.system(size: 9))
                         .foregroundStyle(.secondary)
                 }
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        ForEach(shelf.items, id: \.self) { url in
-                            ShelfItemView(url: url) { withAnimation { shelf.remove(url) } }
-                        }
-                    }
-                    .padding(.vertical, 6)
+                ZStack {
+                    RoundedRectangle(cornerRadius: 8).fill(Color.white.opacity(0.05))
+                    HistoryLine(values: stats.gpuHistory, capacity: stats.historyLength, color: .purple)
+                    HistoryLine(values: stats.cpuHistory, capacity: stats.historyLength, color: .cyan)
+                }
+                .frame(height: 58)
+
+                CoreBars(cores: stats.cores)
+                    .frame(height: 18)
+
+                memoryRow
+            }
+            .frame(width: 250)
+        }
+    }
+
+    private func legend(_ title: String, _ color: Color) -> some View {
+        HStack(spacing: 4) {
+            Circle().fill(color).frame(width: 6, height: 6)
+            Text(title).font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary)
+        }
+    }
+
+    private var memoryRow: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "memorychip")
+                .font(.system(size: 11))
+                .foregroundStyle(.secondary)
+                .frame(width: 18)
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Color.white.opacity(0.15))
+                    Capsule().fill(usageColor(stats.memoryRatio, base: .green))
+                        .frame(width: geo.size.width * stats.memoryRatio)
                 }
             }
+            .frame(height: 6)
+            Text("\(gb(stats.memoryUsed)) / \(gb(stats.memoryTotal)) GB")
+                .font(.system(size: 10, weight: .medium))
+                .monospacedDigit()
+                .foregroundStyle(.secondary)
+                .fixedSize()
         }
+        .animation(.easeInOut(duration: 0.4), value: stats.memoryRatio)
+    }
+
+    private func gb(_ bytes: UInt64) -> String {
+        String(format: "%.1f", Double(bytes) / 1_073_741_824)
     }
 }
 
-struct ShelfItemView: View {
-    let url: URL
-    let onRemove: () -> Void
-    @State private var hover = false
+/// Yüke göre renk: normalde kendi rengi, yükseldikçe turuncu/kırmızı.
+func usageColor(_ v: Double, base: Color) -> Color {
+    if v >= 0.85 { return .red }
+    if v >= 0.65 { return .orange }
+    return base
+}
+
+struct UsageRing: View {
+    let title: String
+    let value: Double?
+    let color: Color
 
     var body: some View {
-        VStack(spacing: 4) {
-            Image(nsImage: NSWorkspace.shared.icon(forFile: url.path))
-                .resizable()
-                .frame(width: 48, height: 48)
-            Text(url.lastPathComponent)
-                .font(.system(size: 10))
-                .lineLimit(2)
-                .multilineTextAlignment(.center)
-                .frame(width: 76)
-        }
-        .padding(6)
-        .background(RoundedRectangle(cornerRadius: 12).fill(Color.white.opacity(hover ? 0.12 : 0.05)))
-        .overlay(alignment: .topTrailing) {
-            if hover {
-                Button(action: onRemove) {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(.system(size: 14))
-                        .foregroundStyle(.white, Color.gray)
-                }
-                .buttonStyle(.plain)
-                .offset(x: 4, y: -4)
+        let v = value ?? 0
+        ZStack {
+            Circle().stroke(Color.white.opacity(0.1), lineWidth: 8)
+            Circle()
+                .trim(from: 0, to: max(0.001, v))
+                .stroke(usageColor(v, base: color), style: StrokeStyle(lineWidth: 8, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+            VStack(spacing: 1) {
+                Text(value.map { "%\(Int(($0 * 100).rounded()))" } ?? "—")
+                    .font(.system(size: 20, weight: .semibold, design: .rounded))
+                    .monospacedDigit()
+                Text(title)
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(.secondary)
             }
         }
-        .onHover { hover = $0 }
-        .onDrag { NSItemProvider(contentsOf: url) ?? NSItemProvider() }
-        .onTapGesture(count: 2) { NSWorkspace.shared.open(url) }
-        .contextMenu {
-            Button("Aç") { NSWorkspace.shared.open(url) }
-            Button("Finder'da göster") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
-            Divider()
-            Button("Raftan kaldır", action: onRemove)
+        .frame(width: 104, height: 104)
+        .animation(.easeInOut(duration: 0.5), value: v)
+        .help(value == nil ? "\(title) kullanımı okunamadı" : "\(title) kullanımı")
+    }
+}
+
+struct HistoryLine: View {
+    let values: [Double]
+    let capacity: Int
+    let color: Color
+
+    var body: some View {
+        GeometryReader { geo in
+            let w = geo.size.width, h = geo.size.height - 4
+            let step = w / CGFloat(max(1, capacity - 1))
+            let startX = w - step * CGFloat(max(0, values.count - 1))
+            let points = values.enumerated().map { i, v in
+                CGPoint(x: startX + step * CGFloat(i), y: 2 + h * (1 - CGFloat(min(1, max(0, v)))))
+            }
+            if points.count > 1 {
+                ZStack {
+                    Path { p in
+                        p.move(to: CGPoint(x: points[0].x, y: geo.size.height))
+                        points.forEach { p.addLine(to: $0) }
+                        p.addLine(to: CGPoint(x: points[points.count - 1].x, y: geo.size.height))
+                        p.closeSubpath()
+                    }
+                    .fill(LinearGradient(colors: [color.opacity(0.35), color.opacity(0)],
+                                         startPoint: .top, endPoint: .bottom))
+                    Path { p in p.addLines(points) }
+                        .stroke(color, style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
+                }
+            }
         }
-        .help(url.path)
+        .clipShape(RoundedRectangle(cornerRadius: 8))
+    }
+}
+
+struct CoreBars: View {
+    let cores: [Double]
+
+    var body: some View {
+        HStack(alignment: .bottom, spacing: 3) {
+            ForEach(cores.indices, id: \.self) { i in
+                GeometryReader { geo in
+                    ZStack(alignment: .bottom) {
+                        RoundedRectangle(cornerRadius: 2).fill(Color.white.opacity(0.1))
+                        RoundedRectangle(cornerRadius: 2)
+                            .fill(usageColor(cores[i], base: .cyan))
+                            .frame(height: max(2, geo.size.height * cores[i]))
+                    }
+                }
+            }
+        }
+        .animation(.easeInOut(duration: 0.4), value: cores)
+        .help("Çekirdek başına CPU kullanımı")
     }
 }
 

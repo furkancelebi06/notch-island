@@ -22,6 +22,7 @@ final class NotchController {
     private var monitors: [Any] = []
     private var expandWork: DispatchWorkItem?
     private var collapseWork: DispatchWorkItem?
+    private(set) var radialMenu: RadialMenuController!
 
     init() {
         panel = NotchPanel(
@@ -48,6 +49,13 @@ final class NotchController {
 
         position()
         panel.orderFrontRegardless()
+
+        // Trackpad'e dört parmakla dokununca imlecin yanında kısayol menüsü açılır.
+        radialMenu = RadialMenuController { [weak vm] action in vm?.perform(action) }
+        let detector = FourFingerTapDetector.shared
+        detector.isEnabled = UserDefaults.standard.object(forKey: "fourFingerMenu") as? Bool ?? true
+        detector.onTap = { [weak self] in self?.radialMenu.toggle() }
+        detector.start()
 
         NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification,
@@ -98,7 +106,6 @@ final class NotchController {
         if rect.contains(p) {
             collapseWork?.cancel(); collapseWork = nil
             if !vm.isExpanded && expandWork == nil {
-                if dragging { vm.tab = .shelf }
                 let w = DispatchWorkItem { [weak self] in
                     self?.expandWork = nil
                     self?.setExpanded(true)

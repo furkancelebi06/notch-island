@@ -28,11 +28,6 @@ struct NotchRootView: View {
             .frame(width: size.width, height: size.height)
             .clipShape(NotchShape(topRadius: topR, bottomRadius: botR))
             .shadow(color: .black.opacity(vm.isExpanded ? 0.45 : 0), radius: 14, y: 6)
-            .onDrop(of: [.fileURL], isTargeted: $vm.isDropTargeted) { providers in
-                vm.shelf.handleDrop(providers)
-                vm.tab = .shelf
-                return true
-            }
 
             Spacer(minLength: 0)
         }
@@ -42,9 +37,6 @@ struct NotchRootView: View {
         .foregroundStyle(.white)
         .animation(.spring(response: 0.42, dampingFraction: 0.78), value: vm.isExpanded)
         .animation(.spring(response: 0.35, dampingFraction: 0.8), value: size)
-        .onChange(of: vm.isDropTargeted) { _, targeted in
-            if targeted { vm.tab = .shelf }
-        }
     }
 }
 
@@ -100,6 +92,11 @@ struct PeekView: View {
             Image(systemName: "sun.max.fill")
         case .timerRunning, .timerDone:
             Image(systemName: "timer").foregroundStyle(.orange)
+        case .colorPicked:
+            Circle()
+                .fill(Color(nsColor: vm.pickedColor))
+                .overlay(Circle().stroke(Color.white.opacity(0.4), lineWidth: 1))
+                .frame(width: 16, height: 16)
         case .none:
             EmptyView()
         }
@@ -123,6 +120,11 @@ struct PeekView: View {
             Text(timer.text).monospacedDigit().foregroundStyle(.orange)
         case .timerDone:
             Text("Bitti!").foregroundStyle(.orange)
+        case .colorPicked:
+            Text(vm.pickedHex)
+                .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                .fixedSize()
+                .help("Panoya kopyalandı")
         case .none:
             EmptyView()
         }

@@ -9,7 +9,7 @@ struct ExpandedView: View {
             Group {
                 switch vm.tab {
                 case .home: HomeTab(music: vm.music, calendar: vm.calendar, levels: vm.levels)
-                case .shelf: ShelfTab(shelf: vm.shelf)
+                case .system: SystemTab(stats: vm.stats)
                 case .timer: TimerTab(timer: vm.timer)
                 case .camera: CameraTab(camera: vm.camera)
                 }
@@ -17,14 +17,6 @@ struct ExpandedView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .padding(.horizontal, 18)
             .padding(.bottom, 16)
-        }
-        .overlay {
-            if vm.isDropTargeted {
-                RoundedRectangle(cornerRadius: 22)
-                    .strokeBorder(Color.white.opacity(0.6), style: StrokeStyle(lineWidth: 2, dash: [6, 5]))
-                    .padding(8)
-                    .padding(.top, vm.notchSize.height)
-            }
         }
     }
 
