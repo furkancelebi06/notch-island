@@ -76,3 +76,61 @@ final class TimerManager: ObservableObject {
         }
     }
 }
+
+/// Tur kaydedebilen kronometre.
+final class StopwatchManager: ObservableObject {
+    @Published private(set) var elapsed: TimeInterval = 0
+    @Published private(set) var isRunning = false
+    @Published private(set) var laps: [TimeInterval] = []
+
+    private var startDate: Date?
+    private var accumulated: TimeInterval = 0
+    private var ticker: Timer?
+
+    var isActive: Bool { isRunning || elapsed > 0 }
+
+    var text: String { Self.format(elapsed, centis: true) }
+    var shortText: String { Self.format(elapsed, centis: false) }
+
+    static func format(_ t: TimeInterval, centis: Bool) -> String {
+        let total = Int(t)
+        let h = total / 3600, m = (total % 3600) / 60, s = total % 60
+        let cs = Int((t - Double(total)) * 100)
+        if h > 0 { return String(format: "%d:%02d:%02d", h, m, s) }
+        return centis ? String(format: "%02d:%02d,%02d", m, s, cs) : String(format: "%02d:%02d", m, s)
+    }
+
+    func toggle() {
+        if isRunning {
+            accumulated += Date().timeIntervalSince(startDate ?? Date())
+            startDate = nil
+            isRunning = false
+            ticker?.invalidate(); ticker = nil
+            elapsed = accumulated
+        } else {
+            startDate = Date()
+            isRunning = true
+            let t = Timer(timeInterval: 0.05, repeats: true) { [weak self] _ in self?.tick() }
+            RunLoop.main.add(t, forMode: .common)
+            ticker = t
+        }
+    }
+
+    func lap() {
+        guard isRunning else { return }
+        laps.insert(elapsed, at: 0)
+    }
+
+    func reset() {
+        ticker?.invalidate(); ticker = nil
+        isRunning = false
+        startDate = nil
+        accumulated = 0
+        elapsed = 0
+        laps = []
+    }
+
+    private func tick() {
+        elapsed = accumulated + Date().timeIntervalSince(startDate ?? Date())
+    }
+}

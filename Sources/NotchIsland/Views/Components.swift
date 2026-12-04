@@ -86,11 +86,12 @@ struct BatteryIcon: View {
 struct LevelBar: View {
     var value: Float
     var width: CGFloat = 46
+    var tint: Color = .white
 
     var body: some View {
         ZStack(alignment: .leading) {
             Capsule().fill(Color.white.opacity(0.2))
-            Capsule().fill(Color.white).frame(width: width * CGFloat(min(1, max(0, value))))
+            Capsule().fill(tint).frame(width: width * CGFloat(min(1, max(0, value))))
         }
         .frame(width: width, height: 5)
         .animation(.easeOut(duration: 0.15), value: value)

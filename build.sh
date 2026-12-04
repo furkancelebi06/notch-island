@@ -31,7 +31,13 @@ for s in "${SDKS[@]}"; do
 done
 if [ $built -eq 0 ]; then cat "$LOG"; echo "Derleme başarısız."; exit 1; fi
 
+# "Şu an çalan" yardımcısı (YouTube Music, tarayıcılar vb. için). perl içinde çalıştığı için arm64e de gerekir.
+clang -dynamiclib -fobjc-arc -arch arm64 -arch arm64e -isysroot "$s" -mmacosx-version-min=14.0 \
+  -framework Foundation Helper/NowPlaying.m -o "$APP/Contents/Resources/NowPlaying.dylib"
+codesign --force --sign - "$APP/Contents/Resources/NowPlaying.dylib"
+
 cp Resources/Info.plist "$APP/Contents/Info.plist"
+cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 codesign --force --deep --sign - "$APP"
 echo "Hazır: $(pwd)/$APP"
 

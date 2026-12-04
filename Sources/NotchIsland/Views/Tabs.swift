@@ -7,20 +7,38 @@ struct HomeTab: View {
     @ObservedObject var music: MusicManager
     @ObservedObject var calendar: CalendarManager
     @ObservedObject var levels: SystemLevelsManager
+    @ObservedObject var displays: ExternalDisplayManager
+    @ObservedObject var settings: AppSettings
+
+    private var sliderCount: Int {
+        guard settings.showSliders else { return 0 }
+        return 1 + (levels.brightnessAvailable ? 1 : 0) + (levels.keyboardAvailable ? 1 : 0) + displays.displays.count
+    }
 
     var body: some View {
         HStack(spacing: 18) {
-            MusicCard(music: music)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-
-            Rectangle().fill(Color.white.opacity(0.08)).frame(width: 1)
-
-            VStack(alignment: .leading, spacing: 10) {
-                CalendarCard(calendar: calendar)
-                Spacer(minLength: 0)
-                LevelSliders(levels: levels)
+            if settings.showMusic {
+                MusicCard(music: music)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             }
-            .frame(width: 190)
+
+            if settings.showMusic && (settings.showCalendar || settings.showSliders) {
+                Rectangle().fill(Color.white.opacity(0.08)).frame(width: 1)
+            }
+
+            if settings.showCalendar || settings.showSliders {
+                VStack(alignment: .leading, spacing: 10) {
+                    if settings.showCalendar {
+                        CalendarCard(calendar: calendar, maxItems: sliderCount > 2 ? 1 : (settings.showSliders ? 2 : 4))
+                    }
+                    Spacer(minLength: 0)
+                    if settings.showSliders {
+                        LevelSliders(levels: levels, displays: displays)
+                    }
+                }
+                .frame(width: settings.showMusic ? 200 : nil)
+                .frame(maxWidth: settings.showMusic ? nil : .infinity)
+            }
         }
     }
 }
@@ -101,9 +119,8 @@ struct MusicCard: View {
         .scaleEffect(music.isPlaying ? 1 : 0.92)
         .opacity(music.isPlaying ? 1 : 0.7)
         .animation(.spring(response: 0.4, dampingFraction: 0.7), value: music.isPlaying)
-        .onTapGesture {
-            MusicManager.openApp(music.source == .spotify ? "com.spotify.client" : "com.apple.Music")
-        }
+        .onTapGesture { music.openSourceApp() }
+        .help(music.appName.isEmpty ? "" : "\(music.appName) uygulamasını aç")
     }
 
     private var progress: some View {
@@ -131,6 +148,7 @@ struct MusicCard: View {
 
 struct CalendarCard: View {
     @ObservedObject var calendar: CalendarManager
+    var maxItems = 2
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -154,7 +172,7 @@ struct CalendarCard: View {
                     .font(.system(size: 12))
                     .foregroundStyle(.secondary)
             } else {
-                ForEach(calendar.items.prefix(2)) { item in
+                ForEach(calendar.items.prefix(maxItems)) { item in
                     HStack(spacing: 8) {
                         Capsule().fill(Color(nsColor: item.color)).frame(width: 3, height: 26)
                         VStack(alignment: .leading, spacing: 1) {
@@ -174,21 +192,32 @@ struct CalendarCard: View {
 
 struct LevelSliders: View {
     @ObservedObject var levels: SystemLevelsManager
+    @ObservedObject var displays: ExternalDisplayManager
 
     var body: some View {
         VStack(spacing: 6) {
             if levels.brightnessAvailable {
-                row(icon: "sun.max.fill", value: Binding(
+                row(icon: "sun.max.fill", help: "Ekran parlaklığı", value: Binding(
                     get: { Double(levels.brightness) },
                     set: { levels.setBrightness(Float($0)) }))
             }
-            row(icon: levels.volumeIcon, value: Binding(
+            ForEach(displays.displays) { d in
+                row(icon: "display", help: "\(d.name) parlaklığı", value: Binding(
+                    get: { d.brightness },
+                    set: { displays.setBrightness($0, for: d.id) }))
+            }
+            if levels.keyboardAvailable {
+                row(icon: "light.max", help: "Klavye ışığı", value: Binding(
+                    get: { Double(levels.keyboardBrightness) },
+                    set: { levels.setKeyboardBrightness(Float($0)) }))
+            }
+            row(icon: levels.volumeIcon, help: "Ses", value: Binding(
                 get: { Double(levels.muted ? 0 : levels.volume) },
                 set: { levels.setVolume(Float($0)) }))
         }
     }
 
-    private func row(icon: String, value: Binding<Double>) -> some View {
+    private func row(icon: String, help: String, value: Binding<Double>) -> some View {
         HStack(spacing: 8) {
             Image(systemName: icon)
                 .font(.system(size: 11))
@@ -196,6 +225,7 @@ struct LevelSliders: View {
                 .frame(width: 18)
             CapsuleSlider(value: value)
         }
+        .help(help)
     }
 }
 
@@ -362,9 +392,46 @@ struct CoreBars: View {
     }
 }
 
-// MARK: - Zamanlayıcı
+// MARK: - Zamanlayıcı ve kronometre
 
 struct TimerTab: View {
+    @ObservedObject var timer: TimerManager
+    @ObservedObject var stopwatch: StopwatchManager
+    @AppStorage("timerMode") private var mode = 0
+
+    var body: some View {
+        VStack(spacing: 6) {
+            HStack(spacing: 4) {
+                modeButton("Zamanlayıcı", 0)
+                modeButton("Kronometre", 1)
+            }
+            .padding(2)
+            .background(Capsule().fill(Color.white.opacity(0.06)))
+            if mode == 0 {
+                CountdownView(timer: timer)
+            } else {
+                StopwatchView(stopwatch: stopwatch)
+            }
+        }
+    }
+
+    private func modeButton(_ title: String, _ tag: Int) -> some View {
+        Button {
+            withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { mode = tag }
+        } label: {
+            Text(title)
+                .font(.system(size: 10, weight: .semibold))
+                .padding(.horizontal, 10)
+                .frame(height: 20)
+                .background(Capsule().fill(Color.white.opacity(mode == tag ? 0.18 : 0)))
+                .foregroundStyle(mode == tag ? Color.white : Color.gray)
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+struct CountdownView: View {
     @ObservedObject var timer: TimerManager
     private let presets: [Double] = [1, 3, 5, 10, 25, 45]
 
@@ -388,7 +455,7 @@ struct TimerTab: View {
                     }
                 }
             }
-            .frame(width: 124, height: 124)
+            .frame(width: 112, height: 112)
 
             VStack(alignment: .leading, spacing: 12) {
                 LazyVGrid(columns: Array(repeating: GridItem(.fixed(64), spacing: 8), count: 3), spacing: 8) {
@@ -438,6 +505,144 @@ struct TimerTab: View {
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)
+    }
+}
+
+struct StopwatchView: View {
+    @ObservedObject var stopwatch: StopwatchManager
+
+    var body: some View {
+        HStack(spacing: 24) {
+            VStack(spacing: 12) {
+                Text(stopwatch.text)
+                    .font(.system(size: 34, weight: .semibold, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundStyle(stopwatch.isRunning ? Color.white : Color.white.opacity(0.75))
+                HStack(spacing: 10) {
+                    circleButton(stopwatch.isRunning ? "Tur" : "Sıfırla",
+                                 color: .white.opacity(0.15),
+                                 enabled: stopwatch.isActive) {
+                        stopwatch.isRunning ? stopwatch.lap() : stopwatch.reset()
+                    }
+                    circleButton(stopwatch.isRunning ? "Durdur" : "Başlat",
+                                 color: stopwatch.isRunning ? .red.opacity(0.75) : .green.opacity(0.75),
+                                 enabled: true) { stopwatch.toggle() }
+                }
+            }
+            .frame(width: 220)
+
+            ScrollView(.vertical, showsIndicators: false) {
+                VStack(spacing: 4) {
+                    if stopwatch.laps.isEmpty {
+                        Text("Turlar burada görünür")
+                            .font(.system(size: 11))
+                            .foregroundStyle(.secondary)
+                            .padding(.top, 30)
+                    }
+                    ForEach(Array(stopwatch.laps.enumerated()), id: \.offset) { i, t in
+                        let n = stopwatch.laps.count - i
+                        let prev = i + 1 < stopwatch.laps.count ? stopwatch.laps[i + 1] : 0
+                        HStack {
+                            Text("Tur \(n)").foregroundStyle(.secondary)
+                            Spacer()
+                            Text("+" + StopwatchManager.format(t - prev, centis: true)).foregroundStyle(.secondary)
+                            Text(StopwatchManager.format(t, centis: true))
+                        }
+                        .font(.system(size: 11, weight: .medium))
+                        .monospacedDigit()
+                        Rectangle().fill(Color.white.opacity(0.06)).frame(height: 1)
+                    }
+                }
+            }
+            .frame(width: 220)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private func circleButton(_ title: String, color: Color, enabled: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: 11, weight: .semibold))
+                .frame(width: 64, height: 30)
+                .background(Capsule().fill(color))
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .disabled(!enabled)
+        .opacity(enabled ? 1 : 0.4)
+    }
+}
+
+// MARK: - Cihaz pilleri
+
+struct DevicesTab: View {
+    @ObservedObject var devices: DevicesManager
+
+    var body: some View {
+        Group {
+            if devices.items.isEmpty {
+                VStack(spacing: 8) {
+                    if devices.loading {
+                        ProgressView().controlSize(.small)
+                    } else {
+                        Image(systemName: "airpods").font(.system(size: 24))
+                        Text("Pil bilgisi veren bağlı cihaz yok").font(.system(size: 12))
+                    }
+                }
+                .foregroundStyle(.secondary)
+            } else {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 18) {
+                        ForEach(devices.items) { item in
+                            DeviceRing(item: item)
+                        }
+                    }
+                    .padding(.horizontal, 4)
+                    .frame(minWidth: 560)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+struct DeviceRing: View {
+    let item: DevicesManager.Item
+
+    private var color: Color {
+        if item.charging { return .green }
+        if item.level <= 20 { return .red }
+        return .green
+    }
+
+    var body: some View {
+        VStack(spacing: 6) {
+            ZStack {
+                Circle().stroke(Color.white.opacity(0.1), lineWidth: 6)
+                Circle()
+                    .trim(from: 0, to: CGFloat(max(1, item.level)) / 100)
+                    .stroke(color, style: StrokeStyle(lineWidth: 6, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                Image(systemName: item.icon)
+                    .font(.system(size: 20))
+                if item.charging {
+                    Image(systemName: "bolt.fill")
+                        .font(.system(size: 9, weight: .bold))
+                        .foregroundStyle(.green)
+                        .offset(y: -22)
+                }
+            }
+            .frame(width: 68, height: 68)
+            Text("%\(item.level)")
+                .font(.system(size: 13, weight: .semibold))
+                .monospacedDigit()
+            Text(item.name)
+                .font(.system(size: 10))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .frame(maxWidth: 86)
+        }
+        .help("\(item.name): %\(item.level)")
     }
 }
 

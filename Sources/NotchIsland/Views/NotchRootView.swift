@@ -2,6 +2,7 @@ import SwiftUI
 
 struct NotchRootView: View {
     @ObservedObject var vm: NotchViewModel
+    @ObservedObject var settings = AppSettings.shared
 
     var body: some View {
         let size = vm.currentSize
@@ -10,16 +11,18 @@ struct NotchRootView: View {
 
         VStack(spacing: 0) {
             ZStack(alignment: .top) {
-                NotchShape(topRadius: topR, bottomRadius: botR)
-                    .fill(Color.black)
+                IslandBackground(shape: NotchShape(topRadius: topR, bottomRadius: botR),
+                                 glass: settings.glass && vm.isExpanded,
+                                 notchFraction: vm.notchSize.height / max(1, size.height))
 
                 Group {
                     if vm.isExpanded {
-                        ExpandedView(vm: vm)
+                        ExpandedView(vm: vm, settings: settings)
                             .transition(.opacity.combined(with: .scale(scale: 0.92, anchor: .top)))
                     } else {
                         PeekView(vm: vm, music: vm.music, battery: vm.battery,
-                                 levels: vm.levels, timer: vm.timer)
+                                 levels: vm.levels, timer: vm.timer, stopwatch: vm.stopwatch,
+                                 quit: vm.quitGuard)
                             .transition(.opacity)
                     }
                 }
@@ -48,6 +51,8 @@ struct PeekView: View {
     @ObservedObject var battery: BatteryManager
     @ObservedObject var levels: SystemLevelsManager
     @ObservedObject var timer: TimerManager
+    @ObservedObject var stopwatch: StopwatchManager
+    @ObservedObject var quit: QuitGuard
 
     var body: some View {
         if vm.peek == .none {
@@ -90,6 +95,16 @@ struct PeekView: View {
             Image(systemName: levels.volumeIcon)
         case .brightness:
             Image(systemName: "sun.max.fill")
+        case .keyboard:
+            Image(systemName: "light.max")
+        case .stopwatch:
+            Image(systemName: "stopwatch").foregroundStyle(.orange)
+        case .quitHold:
+            if let icon = quit.targetApp?.icon {
+                Image(nsImage: icon).resizable().frame(width: 20, height: 20)
+            } else {
+                Image(systemName: "power")
+            }
         case .timerRunning, .timerDone:
             Image(systemName: "timer").foregroundStyle(.orange)
         case .colorPicked:
@@ -116,6 +131,13 @@ struct PeekView: View {
             LevelBar(value: levels.muted ? 0 : levels.volume)
         case .brightness:
             LevelBar(value: levels.brightness)
+        case .keyboard:
+            LevelBar(value: levels.keyboardBrightness)
+        case .stopwatch:
+            Text(stopwatch.shortText).monospacedDigit().foregroundStyle(.orange)
+        case .quitHold:
+            LevelBar(value: Float(quit.progress ?? 0), tint: .red)
+                .help("Çıkmak için ⌘Q'ya basılı tut")
         case .timerRunning:
             Text(timer.text).monospacedDigit().foregroundStyle(.orange)
         case .timerDone:
@@ -128,5 +150,40 @@ struct PeekView: View {
         case .none:
             EmptyView()
         }
+    }
+}
+
+/// Adanın arka planı: kapalıyken düz siyah (donanım çentiğiyle birleşsin diye),
+/// açıkken isteğe bağlı Liquid Glass. Üst kısım her zaman siyaha karışır.
+struct IslandBackground<S: Shape>: View {
+    let shape: S
+    let glass: Bool
+    let notchFraction: CGFloat
+
+    var body: some View {
+        ZStack {
+            glassLayer
+            shape.fill(Color.black).opacity(glass ? 0 : 1)
+            if glass {
+                shape.fill(LinearGradient(
+                    stops: [.init(color: .black, location: 0),
+                            .init(color: .black, location: notchFraction * 0.6),
+                            .init(color: .black.opacity(0), location: min(1, notchFraction * 1.6))],
+                    startPoint: .top, endPoint: .bottom))
+            }
+        }
+        .animation(.easeInOut(duration: 0.25), value: glass)
+    }
+
+    @ViewBuilder private var glassLayer: some View {
+        #if compiler(>=6.2)
+        if #available(macOS 26.0, *), glass {
+            Color.clear.glassEffect(.regular.tint(Color.black.opacity(0.35)), in: shape)
+        } else {
+            shape.fill(Color.black.opacity(glass ? 0.85 : 0))
+        }
+        #else
+        shape.fill(Color.black.opacity(glass ? 0.85 : 0))
+        #endif
     }
 }

@@ -9,7 +9,13 @@ final class CameraManager: ObservableObject {
 
     private let queue = DispatchQueue(label: "notch.camera")
     private var configured = false
-    private var wanted = false
+
+    private var wanted: Bool {
+        get { wantedLock.withLock { _wanted } }
+        set { wantedLock.withLock { _wanted = newValue } }
+    }
+    private var _wanted = false
+    private let wantedLock = NSLock()
 
     func start() {
         wanted = true
@@ -37,13 +43,21 @@ final class CameraManager: ObservableObject {
         }
     }
 
+    /// Önce Mac'in kendi kamerası: varsayılan aygıt bazen yakındaki iPhone'un (Süreklilik Kamerası)
+    /// kamerası oluyor, bu da iPhone'u uyandırıp aynayı yavaşlatıyordu.
+    private static func builtInCamera() -> AVCaptureDevice? {
+        let builtIn = AVCaptureDevice.DiscoverySession(deviceTypes: [.builtInWideAngleCamera],
+                                                       mediaType: .video, position: .unspecified).devices
+        return builtIn.first ?? AVCaptureDevice.default(for: .video)
+    }
+
     private func run() {
         queue.async { [weak self] in
             guard let self else { return }
             if !self.configured {
                 self.session.beginConfiguration()
                 self.session.sessionPreset = .high
-                if let dev = AVCaptureDevice.default(for: .video),
+                if let dev = Self.builtInCamera(),
                    let input = try? AVCaptureDeviceInput(device: dev),
                    self.session.canAddInput(input) {
                     self.session.addInput(input)
@@ -51,7 +65,9 @@ final class CameraManager: ObservableObject {
                 self.session.commitConfiguration()
                 self.configured = true
             }
-            if !self.session.isRunning { self.session.startRunning() }
+            // Bu arada sekme kapandıysa kamerayı hiç açma (yeşil ışığın boşuna yanmasını önler).
+            guard self.wanted, !self.session.isRunning else { return }
+            self.session.startRunning()
         }
     }
 }

@@ -195,8 +195,7 @@ struct RadialMenuView: View {
     var body: some View {
         ZStack {
             ZStack {
-                Circle().fill(.ultraThinMaterial)
-                Circle().fill(Color.black.opacity(0.25))
+                RadialBackground()
 
                 if let s = model.selection {
                     Wedge(center: s.angle, width: RadialAction.sliceWidth, inner: 0.22)
@@ -280,5 +279,26 @@ private struct Divider: Shape {
         p.move(to: CGPoint(x: c.x + r * inner * cos(rad), y: c.y + r * inner * sin(rad)))
         p.addLine(to: CGPoint(x: c.x + r * cos(rad), y: c.y + r * sin(rad)))
         return p
+    }
+}
+
+private struct RadialBackground: View {
+    var body: some View {
+        #if compiler(>=6.2)
+        if #available(macOS 26.0, *), AppSettings.shared.glass {
+            Color.clear.glassEffect(.regular.tint(Color.black.opacity(0.2)), in: Circle())
+        } else {
+            fallback
+        }
+        #else
+        fallback
+        #endif
+    }
+
+    private var fallback: some View {
+        ZStack {
+            Circle().fill(.ultraThinMaterial)
+            Circle().fill(Color.black.opacity(0.25))
+        }
     }
 }

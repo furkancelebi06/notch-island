@@ -6,14 +6,17 @@ MacBook'un çentiğini iPhone'daki Dynamic Island gibi etkileşimli hale getiren
 
 ## Özellikler
 
-- **🎵 Müzik:** Spotify ve Apple Music'te çalan şarkı, albüm kapağı, ilerleme çubuğu ve oynat/durdur/ileri/geri düğmeleri. Kapalıyken çentiğin yanında kapak ve oynayan ekolayzır çubukları.
-- **🔋 Şarj:** kablo takılınca çentiğin yanında pil yüzdesi ve şimşek simgesi.
-- **🔊 Ses / ☀️ Parlaklık:** tuşlarla değiştirince çentiğin yanında seviye çubuğu. Açık hâldeyken kaydırıcıyla ayarlanabilir.
-- **⏱ Zamanlayıcı:** hazır süreler, duraklatma ve +1 dk ekleme. Çalışırken çentiğin yanında geri sayım görünür.
+- **🎵 Müzik:** Spotify, Apple Music, YouTube Music, Safari, Chrome, VLC… sistemde ne çalıyorsa: şarkı, kapak, ilerleme çubuğu ve oynat/durdur/ileri/geri. Kapalıyken çentiğin yanında kapak ve oynayan ekolayzır çubukları.
+- **☀️ Parlaklık ve ses:** ekran parlaklığı, **klavye ışığı**, **harici monitör parlaklığı** (DDC destekli monitörlerde) ve ses kaydırıcıları. Tuşlarla değiştirince çentiğin yanında seviye çubuğu.
 - **🖥 Sistem:** anlık CPU ve GPU kullanımı, son 60 saniyenin grafiği, çekirdek başına yük ve bellek kullanımı.
-- **🖐 Kısayol menüsü:** trackpad'e dört parmakla dokununca imlecin yanında dairesel menü açılır: önceki/sonraki şarkı, ekran görüntüsü, renk seçici (HEX kodu panoya kopyalanır) ve İndirilenler klasörü. İmleci dilime götürüp tıkla, kapatmak için Esc ya da dışarı tıkla. Menü çubuğundan kapatılabilir.
+- **⏱ Zamanlayıcı ve kronometre:** hazır süreler, duraklatma, +1 dk; kronometrede tur kaydı. Çalışırken çentiğin yanında süre görünür.
+- **🔋 Cihaz pilleri:** Mac, AirPods (kulaklıklar ve kutu), Magic Mouse / Keyboard / Trackpad ve pil bilgisi veren diğer Bluetooth aygıtları.
 - **📅 Takvim:** yaklaşan etkinlikler.
 - **📷 Ayna:** kamerayla hızlıca kendine bakma.
+- **🖐 Kısayol menüsü:** trackpad'e dört parmakla dokununca imlecin yanında dairesel menü açılır: önceki/sonraki şarkı, ekran görüntüsü, renk seçici (HEX kodu panoya kopyalanır) ve İndirilenler klasörü. İmleci dilime götürüp tıkla, kapatmak için Esc ya da dışarı tıkla.
+- **🛑 ⌘Q koruması:** yanlışlıkla ⌘Q'ya basınca uygulama kapanmaz; çıkmak için ⌘Q'ya basılı tutman gerekir (varsayılan 3 sn). Basılı tutarken çentikte ilerleme çubuğu dolar.
+- **💧 Liquid Glass:** macOS 26 Tahoe'da açılan ada cam görünümündedir.
+- **⚙️ Ayarlar:** adada hangi bölümlerin ve hangi göstergelerin görüneceğini kendin seç. Çentikteki ⚙️ simgesinden ya da menü çubuğundaki kapsül simgesinden açılır.
 
 ## Gereksinimler
 
@@ -71,14 +74,17 @@ cd notch-island
 
 | İzin | Neden |
 |---|---|
-| Otomasyon (Spotify / Müzik) | Çalan şarkıyı okumak ve kontrol etmek |
+| Otomasyon (Spotify / Müzik) | Yalnızca yedek yöntem devreye girerse: çalan şarkıyı okumak |
 | Takvim | Yaklaşan etkinlikleri göstermek |
 | Kamera | Ayna özelliği |
+| Erişilebilirlik | ⌘Q koruması (klavyeyi dinlemek için) |
 
-Spotify bilgisi görünmüyorsa **Sistem Ayarları → Gizlilik ve Güvenlik → Otomasyon** bölümünde Notch Island altındaki kutuları aç.
+⌘Q koruması çalışmıyorsa **Sistem Ayarları → Gizlilik ve Güvenlik → Erişilebilirlik** bölümünde Notch Island'ı aç. Uygulamayı güncelledikten sonra bu izni kapatıp yeniden açman gerekebilir.
 
 ## Bilinen sınırlamalar
 
+- Müzik bilgisi macOS'un gizli `MediaRemote` çerçevesinden okunur (uygulamanın içindeki küçük bir yardımcı `/usr/bin/perl` üzerinden çalışır). Çalışmazsa Spotify ve Apple Music için AppleScript'e geri döner.
+- Klavye ışığı (`CoreBrightness`) ve harici monitör parlaklığı (DDC/CI) gizli arayüzlerle ayarlanır. Bazı monitörler DDC desteklemez; özellikle bazı Mac'lerin dahili HDMI girişinde çalışmayabilir.
 - Ses ve parlaklık tuşlarına basınca macOS'un kendi göstergesi de çıkmaya devam eder.
 - Dört parmak algılama, macOS'un gizli `MultitouchSupport` çerçevesini kullanır. İleride bir macOS güncellemesiyle çalışmayı bırakabilir.
 - Başka uygulamaların bildirimleri gösterilemez, çünkü macOS buna izin vermiyor.

@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import Combine
 
 /// Çentiğin üstünde duran, kenarlıksız ve şeffaf panel.
 final class NotchPanel: NSPanel {
@@ -23,6 +24,8 @@ final class NotchController {
     private var expandWork: DispatchWorkItem?
     private var collapseWork: DispatchWorkItem?
     private(set) var radialMenu: RadialMenuController!
+    private var fourFingerSub: AnyCancellable?
+    private var debugPinned = false
 
     init() {
         panel = NotchPanel(
@@ -53,9 +56,20 @@ final class NotchController {
         // Trackpad'e dört parmakla dokununca imlecin yanında kısayol menüsü açılır.
         radialMenu = RadialMenuController { [weak vm] action in vm?.perform(action) }
         let detector = FourFingerTapDetector.shared
-        detector.isEnabled = UserDefaults.standard.object(forKey: "fourFingerMenu") as? Bool ?? true
+        detector.isEnabled = vm.settings.fourFingerMenu
+        fourFingerSub = vm.settings.$fourFingerMenu.sink { detector.isEnabled = $0 }
         detector.onTap = { [weak self] in self?.radialMenu.toggle() }
         detector.start()
+
+        // Geliştirme için: NOTCH_DEBUG_TAB=system gibi bir ortam değişkeniyle ada o sekmede açık başlar.
+        if let t = ProcessInfo.processInfo.environment["NOTCH_DEBUG_TAB"], let tab = NotchTab(rawValue: t) {
+            debugPinned = true
+            vm.tab = tab
+            setExpanded(true)
+        }
+        if ProcessInfo.processInfo.environment["NOTCH_DEBUG_SETTINGS"] != nil {
+            DispatchQueue.main.async { SettingsWindowController.shared.show() }
+        }
 
         NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification,
@@ -95,6 +109,7 @@ final class NotchController {
     }
 
     private func handleMouse(dragging: Bool) {
+        if debugPinned { return }
         guard let s = screen else { return }
         let p = NSEvent.mouseLocation
         let size = vm.currentSize

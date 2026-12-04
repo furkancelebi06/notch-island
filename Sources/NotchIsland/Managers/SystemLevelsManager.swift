@@ -1,4 +1,5 @@
 import Foundation
+import ObjectiveC
 import CoreAudio
 import AudioToolbox
 import CoreGraphics
@@ -9,6 +10,8 @@ final class SystemLevelsManager: ObservableObject {
     @Published var muted = false
     @Published var brightness: Float = 0
     @Published var brightnessAvailable = false
+    @Published var keyboardBrightness: Float = 0
+    @Published var keyboardAvailable = false
 
     var onVolumeChange: (() -> Void)?
     var onBrightnessChange: (() -> Void)?
@@ -24,6 +27,14 @@ final class SystemLevelsManager: ObservableObject {
     private var getB: GetBrightness?
     private var setB: SetBrightness?
 
+    // Klavye ışığı: CoreBrightness'taki KeyboardBrightnessClient.
+    private typealias KBGet = @convention(c) (AnyObject, Selector, UInt64) -> Float
+    private typealias KBSet = @convention(c) (AnyObject, Selector, Float, UInt64) -> Bool
+    private var kbClient: NSObject?
+    private var kbID: UInt64 = 0
+    private var kbGet: KBGet?
+    private var kbSet: KBSet?
+
     var volumeIcon: String {
         if muted || volume < 0.01 { return "speaker.slash.fill" }
         if volume < 0.33 { return "speaker.wave.1.fill" }
@@ -33,6 +44,7 @@ final class SystemLevelsManager: ObservableObject {
 
     init() {
         loadDisplayServices()
+        loadKeyboardBrightness()
 
         var addr = AudioObjectPropertyAddress(
             mSelector: kAudioHardwarePropertyDefaultOutputDevice,
@@ -43,9 +55,10 @@ final class SystemLevelsManager: ObservableObject {
         }
         attachDevice()
 
-        if brightnessAvailable {
+        if brightnessAvailable || keyboardAvailable {
             brightnessTimer = Timer.scheduledTimer(withTimeInterval: 0.3, repeats: true) { [weak self] _ in
                 self?.readBrightness(notify: true)
+                self?.readKeyboard()
             }
         }
     }
@@ -163,5 +176,38 @@ final class SystemLevelsManager: ObservableObject {
         let v = min(1, max(0, value))
         _ = setB(builtinDisplay, v)
         brightness = v
+    }
+
+    // MARK: - Klavye ışığı
+
+    private func loadKeyboardBrightness() {
+        guard dlopen("/System/Library/PrivateFrameworks/CoreBrightness.framework/CoreBrightness", RTLD_NOW) != nil,
+              let cls = NSClassFromString("KeyboardBrightnessClient") as? NSObject.Type else { return }
+        let client = cls.init()
+        let idsSel = NSSelectorFromString("copyKeyboardBacklightIDs")
+        let getSel = NSSelectorFromString("brightnessForKeyboard:")
+        let setSel = NSSelectorFromString("setBrightness:forKeyboard:")
+        guard client.responds(to: idsSel), client.responds(to: getSel), client.responds(to: setSel),
+              let ids = client.perform(idsSel)?.takeRetainedValue() as? [NSNumber],
+              let first = ids.first else { return }
+        kbClient = client
+        kbID = first.uint64Value
+        kbGet = unsafeBitCast(client.method(for: getSel), to: KBGet.self)
+        kbSet = unsafeBitCast(client.method(for: setSel), to: KBSet.self)
+        keyboardAvailable = true
+        readKeyboard()
+    }
+
+    private func readKeyboard() {
+        guard let kbClient, let kbGet else { return }
+        let v = kbGet(kbClient, NSSelectorFromString("brightnessForKeyboard:"), kbID)
+        if abs(v - keyboardBrightness) > 0.005 { keyboardBrightness = v }
+    }
+
+    func setKeyboardBrightness(_ value: Float) {
+        guard let kbClient, let kbSet else { return }
+        let v = min(1, max(0, value))
+        _ = kbSet(kbClient, NSSelectorFromString("setBrightness:forKeyboard:"), v, kbID)
+        keyboardBrightness = v
     }
 }

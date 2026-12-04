@@ -2,16 +2,24 @@ import SwiftUI
 
 struct ExpandedView: View {
     @ObservedObject var vm: NotchViewModel
+    @ObservedObject var settings: AppSettings
 
     var body: some View {
         VStack(spacing: 6) {
             header
             Group {
-                switch vm.tab {
-                case .home: HomeTab(music: vm.music, calendar: vm.calendar, levels: vm.levels)
-                case .system: SystemTab(stats: vm.stats)
-                case .timer: TimerTab(timer: vm.timer)
-                case .camera: CameraTab(camera: vm.camera)
+                if vm.visibleTabs.isEmpty {
+                    emptyState
+                } else {
+                    switch vm.tab {
+                    case .home:
+                        HomeTab(music: vm.music, calendar: vm.calendar, levels: vm.levels,
+                                displays: vm.externalDisplays, settings: settings)
+                    case .system: SystemTab(stats: vm.stats)
+                    case .timer: TimerTab(timer: vm.timer, stopwatch: vm.stopwatch)
+                    case .devices: DevicesTab(devices: vm.devices)
+                    case .camera: CameraTab(camera: vm.camera)
+                    }
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -20,11 +28,11 @@ struct ExpandedView: View {
         }
     }
 
-    /// Çentiğin iki yanında: solda sekmeler, sağda pil.
+    /// Çentiğin iki yanında: solda sekmeler, sağda ayarlar.
     private var header: some View {
         HStack(spacing: 0) {
             HStack(spacing: 4) {
-                ForEach(NotchTab.allCases) { t in
+                ForEach(vm.visibleTabs) { t in
                     Button {
                         withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { vm.tab = t }
                     } label: {
@@ -40,24 +48,29 @@ struct ExpandedView: View {
                 }
             }
             Spacer(minLength: vm.notchSize.width + 12)
-            BatteryBadge(battery: vm.battery)
+            Button {
+                SettingsWindowController.shared.show()
+            } label: {
+                Image(systemName: "gearshape.fill")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(Color.gray)
+                    .frame(width: 28, height: 22)
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .help("Ayarlar")
         }
         .frame(height: vm.notchSize.height)
         .padding(.horizontal, 14)
     }
-}
 
-struct BatteryBadge: View {
-    @ObservedObject var battery: BatteryManager
-
-    var body: some View {
-        if battery.hasBattery {
-            HStack(spacing: 6) {
-                Text("%\(battery.level)")
-                    .font(.system(size: 11, weight: .semibold))
-                    .monospacedDigit()
-                BatteryIcon(level: battery.level, charging: battery.isPluggedIn)
-            }
+    private var emptyState: some View {
+        VStack(spacing: 8) {
+            Image(systemName: "eye.slash").font(.system(size: 22))
+            Text("Tüm bölümler gizli").font(.system(size: 12, weight: .medium))
+            Button("Ayarları aç") { SettingsWindowController.shared.show() }
+                .controlSize(.small)
         }
+        .foregroundStyle(.secondary)
     }
 }
